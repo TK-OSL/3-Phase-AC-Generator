@@ -1,0 +1,1077 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-slate-950 text-slate-100">
+<head>
+    <!-- 
+    /**
+     * 3-Phase AC Generator Interactive Simulator (Pro Edition)
+     * ============================================================================
+     * Features: 3D Winding Mechanics, Voltage & Current Oscilloscopes, Phase Shifting.
+     * Compatible with: Google Sites (Uses standard HTML/CSS/SVG, No heavy Math libs).
+     * 
+     * Authorship & Credit:
+     * Developed for educational purposes. 
+     * Credit: opensimlab.org | Written by Gemini.
+     */
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3-Phase Generator Interactive Lab</title>
+    
+    <!-- Tailwind CSS for modern fluid responsive design -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        phaseA: '#ef4444', // Red (Phase A / U)
+                        phaseB: '#10b981', // Green (Phase B / V)
+                        phaseC: '#3b82f6', // Blue (Phase C / W)
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <!-- Font Awesome for academic and tool icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Three.js & OrbitControls for real-time 3D rendering -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Chakra Petch', sans-serif; }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #0b0f19; }
+        ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 4px; }
+        
+        /* Typography for mathematical variables and physics equations */
+        .math-text { font-family: 'Times New Roman', Times, serif; letter-spacing: 0.5px; }
+        .math-var { font-style: italic; }
+        
+        /* Interactive Language Selector (Pill Toggle style mimicking สกรีนช็อต 2026-05-16 110403.png) */
+        .lang-toggle-container {
+            background-color: #f1f5f9;
+            border-radius: 9999px;
+            padding: 4px;
+            display: inline-flex;
+            align-items: center;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.1);
+            user-select: none;
+        }
+        .lang-btn {
+            padding: 4px 16px;
+            border-radius: 9999px;
+            font-weight: 700;
+            font-size: 0.875rem;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            cursor: pointer;
+            font-family: Arial, sans-serif;
+        }
+        .lang-btn.active-en { background-color: white; color: #475569; box-shadow: 0 1px 3px rgba(0,0,0,0.15); }
+        .lang-btn.active-th { background-color: white; color: #f97316; box-shadow: 0 1px 3px rgba(0,0,0,0.15); }
+        .lang-btn.inactive { background-color: transparent; color: #94a3b8; box-shadow: none; }
+        .lang-btn.inactive:hover { color: #64748b; }
+
+        /* SVG Vector Schematics Utilities */
+        .schematic-svg { width: 100%; height: 100%; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.4)); }
+        .coil-path { stroke-linecap: round; stroke-linejoin: round; fill: none; stroke-width: 3.5; }
+        .coil-term { stroke-width: 2; fill: #0f172a; }
+        
+        /* Mathematical fractions styling */
+        .math-frac {
+            display: inline-flex;
+            flex-direction: column;
+            align-items: center;
+            vertical-align: middle;
+            font-size: 0.8em;
+            margin: 0 0.2em;
+            line-height: 1;
+        }
+        .math-frac > span:first-child {
+            border-bottom: 1px solid currentColor;
+            padding: 0 0.2em 1px 0.2em;
+        }
+        .math-frac > span:last-child {
+            padding: 1px 0.2em 0 0.2em;
+        }
+    </style>
+</head>
+
+<body class="h-full flex flex-col overflow-x-hidden">
+    <!-- Academic Header Section -->
+    <header class="bg-slate-900 border-b border-slate-800 px-6 py-4 flex flex-wrap justify-between items-center z-10 gap-4">
+        <div class="flex items-center space-x-3">
+            <div class="bg-gradient-to-br from-cyan-500 to-blue-600 p-2.5 rounded-lg text-white shadow-lg shadow-cyan-500/20">
+                <i class="fa-solid fa-bolt text-xl animate-pulse"></i>
+            </div>
+            <div>
+                <h1 id="app-title" class="text-xl font-bold bg-gradient-to-r from-white via-slate-200 to-cyan-400 bg-clip-text text-transparent">
+                    3-Phase Generator Lab
+                </h1>
+                <p id="app-subtitle" class="text-xs text-slate-400">Interactive 3D Simulation & Real-time Engineering Proofs</p>
+            </div>
+        </div>
+        <!-- Language selector pill modeled directly from screenshot -->
+        <div class="lang-toggle-container">
+            <div id="btn-lang-en" class="lang-btn active-en" onclick="setLanguage('en')">EN</div>
+            <div id="btn-lang-th" class="lang-btn inactive" onclick="setLanguage('th')">TH</div>
+        </div>
+    </header>
+
+    <main class="flex-grow flex flex-col relative overflow-y-auto">
+        <!-- Tab Section 1: Theory and Core Scientific Principles -->
+        <section class="p-4 md:p-6 flex flex-col space-y-6">
+            
+            <div class="bg-slate-900/60 border border-slate-800 rounded-2xl p-6 md:p-8 backdrop-blur-md shadow-xl max-w-[1400px] mx-auto w-full space-y-8">
+                <div class="flex items-center space-x-3 border-b border-slate-800 pb-4">
+                    <div class="bg-cyan-500/10 p-2 rounded-lg text-cyan-400">
+                        <i class="fa-solid fa-book-open text-xl"></i>
+                    </div>
+                    <h2 id="theory-header" class="text-xl md:text-2xl font-bold text-cyan-400">
+                        Theory & Principles: 3-Phase AC Generator
+                    </h2>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 text-slate-300 leading-relaxed text-sm md:text-base">
+                    <!-- Theory Explanation Text -->
+                    <div class="lg:col-span-5 space-y-4">
+                        <h3 class="text-base font-semibold text-white flex items-center">
+                            <span class="w-1.5 h-6 bg-cyan-500 inline-block mr-2.5 rounded-sm"></span>
+                            <span id="theory-sub1">Faraday's Law & Mechanical Rotation</span>
+                        </h3>
+                        <p id="theory-p1">
+                            Generators operate on <strong>Faraday's Law of Induction</strong>. An electromotive force (EMF) is induced when a conductor cuts through a changing magnetic field.
+                        </p>
+                        <p id="theory-p2">
+                            In a 3-phase system, three sets of coils are mechanically spaced by <strong>120&deg; (<span class="math-frac"><span>2&pi;</span><span>3</span></span> rad)</strong>. When the rotor spins at angular velocity <span class="math-text math-var">&omega;</span>, it induces three sine wave voltages:
+                        </p>
+                        <div class="p-4 bg-slate-950/80 rounded-xl border border-slate-800 font-mono text-center text-cyan-300 math-text text-base md:text-lg flex flex-col space-y-2">
+                            <div><span class="math-var">v<sub>A</sub>(t)</span> = <span class="math-var">V<sub>max</sub></span> sin(<span class="math-var">&omega;t</span>)</div>
+                            <div><span class="math-var">v<sub>B</sub>(t)</span> = <span class="math-var">V<sub>max</sub></span> sin(<span class="math-var">&omega;t</span> - <span class="math-frac"><span>2&pi;</span><span>3</span></span>)</div>
+                            <div><span class="math-var">v<sub>C</sub>(t)</span> = <span class="math-var">V<sub>max</sub></span> sin(<span class="math-var">&omega;t</span> - <span class="math-frac"><span>4&pi;</span><span>3</span></span>)</div>
+                        </div>
+                    </div>
+
+                    <!-- Side-by-Side Schematic Card for Star and Delta Connections -->
+                    <div class="lg:col-span-7 space-y-4">
+                        <h3 class="text-base font-semibold text-white flex items-center">
+                            <span class="w-1.5 h-6 bg-cyan-500 inline-block mr-2.5 rounded-sm"></span>
+                            <span id="schematic-title">Wiring Connection Diagrams</span>
+                        </h3>
+                        
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-2 h-full">
+                            <!-- Star (Y) Schematic (Physics Compliant Inductor Form) -->
+                            <div class="bg-slate-950/80 p-4 rounded-xl border border-slate-800 flex flex-col h-full shadow-inner">
+                                <span class="text-amber-400 text-sm font-bold uppercase tracking-wider mb-2" id="star-title">Star Connection (Y)</span>
+                                <div class="w-full flex-grow bg-[#0f172a] rounded-lg p-2 flex items-center justify-center">
+                                    <svg class="schematic-svg" viewBox="-100 -100 200 200">
+                                        <g stroke-linecap="round" stroke-linejoin="round">
+                                            <!-- Center Neutral -->
+                                            <circle cx="0" cy="0" r="4" class="coil-term" stroke="#e2e8f0"/>
+                                            <text x="-15" y="-10" fill="#e2e8f0" font-size="12" font-weight="bold" font-family="sans-serif">N</text>
+                                            
+                                            <!-- Coil Phase A (Red) -->
+                                            <g transform="rotate(0)">
+                                                <path d="M 0,-4 L 0,-15 q -8,-5 0,-10 q -8,-5 0,-10 q -8,-5 0,-10 q -8,-5 0,-10 L 0,-65" class="coil-path" stroke="#ef4444"/>
+                                                <circle cx="0" cy="-65" r="4" class="coil-term" stroke="#ef4444"/>
+                                                <text x="0" y="-75" fill="#ef4444" font-size="14" font-weight="bold" text-anchor="middle" font-family="sans-serif">U₁</text>
+                                                <text x="12" y="-15" fill="#94a3b8" font-size="10" font-family="sans-serif">U₂</text>
+                                            </g>
+
+                                            <!-- Coil Phase B (Green) -->
+                                            <g transform="rotate(120)">
+                                                <path d="M 0,-4 L 0,-15 q -8,-5 0,-10 q -8,-5 0,-10 q -8,-5 0,-10 q -8,-5 0,-10 L 0,-65" class="coil-path" stroke="#10b981"/>
+                                                <circle cx="0" cy="-65" r="4" class="coil-term" stroke="#10b981"/>
+                                                <text x="0" y="-75" fill="#10b981" font-size="14" font-weight="bold" text-anchor="middle" transform="rotate(-120 0 -65)" font-family="sans-serif">V₁</text>
+                                                <text x="12" y="-15" fill="#94a3b8" font-size="10" transform="rotate(-120 12 -15)" font-family="sans-serif">V₂</text>
+                                            </g>
+
+                                            <!-- Coil Phase C (Blue) -->
+                                            <g transform="rotate(240)">
+                                                <path d="M 0,-4 L 0,-15 q -8,-5 0,-10 q -8,-5 0,-10 q -8,-5 0,-10 q -8,-5 0,-10 L 0,-65" class="coil-path" stroke="#3b82f6"/>
+                                                <circle cx="0" cy="-65" r="4" class="coil-term" stroke="#3b82f6"/>
+                                                <text x="0" y="-75" fill="#3b82f6" font-size="14" font-weight="bold" text-anchor="middle" transform="rotate(-240 0 -65)" font-family="sans-serif">W₁</text>
+                                                <text x="12" y="-15" fill="#94a3b8" font-size="10" transform="rotate(-240 12 -15)" font-family="sans-serif">W₂</text>
+                                            </g>
+                                        </g>
+                                    </svg>
+                                </div>
+                                <div class="mt-3 bg-slate-900/50 p-2 rounded text-xs text-slate-300 math-text text-center">
+                                    <span class="math-var">V<sub>L</sub></span> = &radic;3 <span class="math-var">V<sub>ph</sub></span> &nbsp;|&nbsp; <span class="math-var">I<sub>L</sub></span> = <span class="math-var">I<sub>ph</sub></span>
+                                </div>
+                            </div>
+
+                            <!-- Delta (Δ) Schematic (Re-drawn as triangle matching core physics standards) -->
+                            <div class="bg-slate-950/80 p-4 rounded-xl border border-slate-800 flex flex-col h-full shadow-inner">
+                                <span class="text-cyan-400 text-sm font-bold uppercase tracking-wider mb-2" id="delta-title">Delta Connection (&Delta;)</span>
+                                <div class="w-full flex-grow bg-[#0f172a] rounded-lg p-2 flex items-center justify-center">
+                                    <svg class="schematic-svg" viewBox="-100 -100 200 200">
+                                        <!-- Perfect Equilateral Triangle Nodes -->
+                                        <g stroke-linecap="round" stroke-linejoin="round" transform="translate(0, -5)">
+                                            
+                                            <!-- Phase A (Red) Top to BotRight -->
+                                            <g transform="translate(21.65, -7.5) rotate(-30)">
+                                                <path d="M 0,-38 L 0,-20 q -10,5 0,10 q -10,5 0,10 q -10,5 0,10 q -10,5 0,10 L 0,38" class="coil-path" stroke="#ef4444"/>
+                                            </g>
+                                            
+                                            <!-- Phase B (Green) BotRight to BotLeft -->
+                                            <g transform="translate(0, 30) rotate(90)">
+                                                <path d="M 0,-38 L 0,-20 q -10,5 0,10 q -10,5 0,10 q -10,5 0,10 q -10,5 0,10 L 0,38" class="coil-path" stroke="#10b981"/>
+                                            </g>
+                                            
+                                            <!-- Phase C (Blue) BotLeft to Top -->
+                                            <g transform="translate(-21.65, -7.5) rotate(210)">
+                                                <path d="M 0,-38 L 0,-20 q -10,5 0,10 q -10,5 0,10 q -10,5 0,10 q -10,5 0,10 L 0,38" class="coil-path" stroke="#3b82f6"/>
+                                            </g>
+
+                                            <!-- Vertices / Terminals -->
+                                            <!-- Top Node: U1 connected to W2 -->
+                                            <circle cx="0" cy="-45" r="4" class="coil-term" stroke="#e2e8f0"/>
+                                            <text x="0" y="-55" fill="#e2e8f0" font-size="12" font-weight="bold" text-anchor="middle" font-family="sans-serif">U₁ / W₂</text>
+                                            
+                                            <!-- BotRight Node: V1 connected to U2 -->
+                                            <circle cx="43.3" cy="30" r="4" class="coil-term" stroke="#e2e8f0"/>
+                                            <text x="65" y="35" fill="#e2e8f0" font-size="12" font-weight="bold" text-anchor="middle" font-family="sans-serif">V₁ / U₂</text>
+                                            
+                                            <!-- BotLeft Node: W1 connected to V2 -->
+                                            <circle cx="-43.3" cy="30" r="4" class="coil-term" stroke="#e2e8f0"/>
+                                            <text x="-65" y="35" fill="#e2e8f0" font-size="12" font-weight="bold" text-anchor="middle" font-family="sans-serif">W₁ / V₂</text>
+
+                                        </g>
+                                    </svg>
+                                </div>
+                                <div class="mt-3 bg-slate-900/50 p-2 rounded text-xs text-slate-300 math-text text-center">
+                                    <span class="math-var">V<sub>L</sub></span> = <span class="math-var">V<sub>ph</sub></span> &nbsp;|&nbsp; <span class="math-var">I<sub>L</sub></span> = &radic;3 <span class="math-var">I<sub>ph</sub></span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Live Engineering Walkthrough Calculations (Dynamic) -->
+                <div class="lg:col-span-12 mt-6 bg-slate-900/80 border border-slate-700 rounded-xl p-5 shadow-inner">
+                    <h3 class="text-base font-semibold text-amber-400 flex items-center mb-4 border-b border-slate-700 pb-2">
+                        <i class="fa-solid fa-calculator mr-2"></i> <span id="calc-example-title" class="font-sans">Live Calculation Example (Assumed Load: Z = 10 &Omega;/phase)</span>
+                    </h3>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 text-sm text-slate-300 math-text">
+                        <!-- Step 1: Voltages -->
+                        <div class="space-y-2">
+                            <h4 class="font-bold text-slate-100 font-sans text-xs uppercase tracking-wide" id="calc-step1">1. Voltage (V)</h4>
+                            <div class="bg-slate-950 p-3 rounded-lg border border-slate-800 space-y-1">
+                                <p><span class="math-var">V<sub>ph</sub></span> = <span class="math-var">V<sub>max</sub></span> / &radic;2</p>
+                                <p class="text-cyan-400 font-bold font-mono">= <span id="ex-vmax">311</span> / 1.414 = <span id="ex-vph">220.0</span> V</p>
+                                <hr class="border-slate-800 my-2">
+                                <p><span class="math-var">V<sub>L</sub></span> = <span id="ex-vl-formula">&radic;3 &times; <span class="math-var">V<sub>ph</sub></span></span> <span class="text-[10px] text-slate-500 font-sans" id="ex-vl-type">(Star)</span></p>
+                                <p class="text-cyan-400 font-bold font-mono">= <span id="ex-vl">381.0</span> V</p>
+                            </div>
+                        </div>
+                        
+                        <!-- Step 2: Currents -->
+                        <div class="space-y-2">
+                            <h4 class="font-bold text-slate-100 font-sans text-xs uppercase tracking-wide" id="calc-step2">2. Current (I)</h4>
+                            <div class="bg-slate-950 p-3 rounded-lg border border-slate-800 space-y-1">
+                                <p><span class="math-var">I<sub>ph</sub></span> = <span class="math-var">V<sub>ph</sub></span> / <span class="math-var">Z</span></p>
+                                <p class="text-emerald-400 font-bold font-mono">= <span id="ex-vph2">220.0</span> / 10 = <span id="ex-iph">22.0</span> A</p>
+                                <hr class="border-slate-800 my-2">
+                                <p><span class="math-var">I<sub>L</sub></span> = <span id="ex-il-formula"><span class="math-var">I<sub>ph</sub></span></span> <span class="text-[10px] text-slate-500 font-sans" id="ex-il-type">(Star)</span></p>
+                                <p class="text-emerald-400 font-bold font-mono">= <span id="ex-il">22.0</span> A</p>
+                            </div>
+                        </div>
+
+                        <!-- Step 3: Power -->
+                        <div class="space-y-2">
+                            <h4 class="font-bold text-slate-100 font-sans text-xs uppercase tracking-wide" id="calc-step3">3. Active Power (P)</h4>
+                            <div class="bg-slate-950 p-3 rounded-lg border border-slate-800 space-y-1">
+                                <p><span class="math-var">P<sub>total</sub></span> = &radic;3 &times; <span class="math-var">V<sub>L</sub></span> &times; <span class="math-var">I<sub>L</sub></span> &times; cos(<span class="math-var">&theta;</span>)</p>
+                                <p class="text-amber-400 font-bold font-mono text-xs">= 1.732 &times; <span id="ex-vl2">381.0</span> &times; <span id="ex-il2">22.0</span> &times; <span id="ex-pf">0.85</span></p>
+                                <hr class="border-slate-800 my-2">
+                                <p class="text-amber-400 font-bold font-mono text-lg" id="ex-power">12,335 W (12.3 kW)</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Interactive Live Simulator Section (Grid Layout) -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 w-full max-w-[1400px] mx-auto pt-4">
+                
+                <!-- LEFT PANEL: Dynamic User Controls & Variables -->
+                <div class="lg:col-span-3 flex flex-col space-y-6">
+                    <div class="bg-slate-900/60 border border-slate-800 rounded-xl p-5 backdrop-blur-md shadow-lg">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="text-sm font-semibold text-cyan-400 uppercase tracking-wide">
+                                <i class="fa-solid fa-sliders mr-2"></i> <span id="ctrl-title">Control Panel</span>
+                            </h3>
+                            <button id="btn-play-pause" class="bg-cyan-600 hover:bg-cyan-500 text-white font-medium text-xs px-3 py-1.5 rounded flex items-center transition">
+                                <i class="fa-solid fa-pause mr-1.5" id="play-pause-icon"></i>
+                                <span id="play-pause-text">Pause</span>
+                            </button>
+                        </div>
+
+                        <div class="space-y-5">
+                            <!-- Toggle Electrical Wiring Link System -->
+                            <div>
+                                <label class="block text-[11px] text-slate-400 mb-2 font-semibold uppercase" id="lbl-wiring">Wiring Connection</label>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <button onclick="setWiringType('Y')" id="btn-wire-Y" class="wire-btn text-xs py-2 px-1 rounded border border-amber-500 bg-amber-900/40 text-amber-400 font-bold transition shadow-[0_0_10px_rgba(245,158,11,0.2)]">
+                                        Star (Y)
+                                    </button>
+                                    <button onclick="setWiringType('Delta')" id="btn-wire-Delta" class="wire-btn text-xs py-2 px-1 rounded border border-slate-700 bg-slate-800 text-slate-400 font-bold transition">
+                                        Delta (&Delta;)
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Frequency Adjustment Slider -->
+                            <div>
+                                <div class="flex justify-between text-xs mb-1">
+                                    <span class="text-slate-300" id="lbl-freq">Frequency (<span class="math-text math-var">f</span>)</span>
+                                    <span class="text-cyan-400 font-bold font-mono" id="val-freq">50 Hz</span>
+                                </div>
+                                <input type="range" id="slider-freq" min="10" max="100" value="50" class="w-full accent-cyan-500 bg-slate-800 h-1.5 rounded-lg cursor-pointer">
+                            </div>
+
+                            <!-- Max Voltage Adjustment Slider -->
+                            <div>
+                                <div class="flex justify-between text-xs mb-1">
+                                    <span class="text-slate-300" id="lbl-volt">Max Volt (<span class="math-text math-var">V<sub>max</sub></span>)</span>
+                                    <span class="text-cyan-400 font-bold font-mono" id="val-vmax">311 V</span>
+                                </div>
+                                <input type="range" id="slider-vmax" min="100" max="400" value="311" step="1" class="w-full accent-cyan-500 bg-slate-800 h-1.5 rounded-lg cursor-pointer">
+                            </div>
+
+                            <!-- Power Factor Control Slider (Affects Current Phase Shift) -->
+                            <div class="pt-2 border-t border-slate-800">
+                                <div class="flex justify-between text-xs mb-1">
+                                    <span class="text-slate-300" id="lbl-pf">Load P.F. (cos <span class="math-text math-var">&theta;</span>)</span>
+                                    <span class="text-amber-400 font-bold font-mono" id="val-pf">0.85 Lag</span>
+                                </div>
+                                <input type="range" id="slider-pf" min="0.5" max="1.0" value="0.85" step="0.01" class="w-full accent-amber-500 bg-slate-800 h-1.5 rounded-lg cursor-pointer">
+                                <p class="text-[9px] text-slate-500 mt-1 leading-tight" id="desc-pf">*Adjusting PF shifts Current (I) lagging Voltage (V).</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Live Math Dashboard -->
+                    <div class="bg-slate-900/60 border border-slate-800 rounded-xl p-5 flex-grow">
+                        <h4 class="text-[11px] font-semibold text-slate-400 uppercase mb-4" id="lbl-realtime">Real-time Parameters</h4>
+                        
+                        <div class="grid grid-cols-2 gap-2 mb-4">
+                            <div class="bg-slate-950/80 p-2 rounded-lg border border-slate-800">
+                                <p class="text-[10px] text-slate-500" id="lbl-omega">Ang Freq (<span class="math-text math-var">&omega;</span>)</p>
+                                <p class="text-sm font-mono font-bold text-white mt-0.5" id="calc-omega">314.1</p>
+                            </div>
+                            <div class="bg-slate-950/80 p-2 rounded-lg border border-slate-800">
+                                <p class="text-[10px] text-slate-500" id="lbl-vrms">Phase Volt (<span class="math-text math-var">V<sub>ph</sub></span>)</p>
+                                <p class="text-sm font-mono font-bold text-cyan-400 mt-0.5" id="calc-vrms">220.0 V</p>
+                            </div>
+                        </div>
+
+                        <!-- Instantaneous Eqns output (Dynamic updating) -->
+                        <div class="bg-slate-950/90 p-3 rounded-lg border border-slate-800 text-[11px] font-mono space-y-2 math-text">
+                            <div class="flex justify-between text-phaseA">
+                                <span><span class="math-var">v<sub>A</sub>(t)</span>:</span><span id="eq-va" class="font-bold">0.0 V</span>
+                            </div>
+                            <div class="flex justify-between text-phaseB">
+                                <span><span class="math-var">v<sub>B</sub>(t)</span>:</span><span id="eq-vb" class="font-bold">0.0 V</span>
+                            </div>
+                            <div class="flex justify-between text-phaseC">
+                                <span><span class="math-var">v<sub>C</sub>(t)</span>:</span><span id="eq-vc" class="font-bold">0.0 V</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- RIGHT DISPLAY PANEL: Physical Stator/Rotor Model, Phasors & Dual Scopes -->
+                <div class="lg:col-span-9 flex flex-col space-y-6">
+                    
+                    <!-- 3D Modeler container & Phasor View side-by-side -->
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 h-[400px]">
+                        
+                        <!-- Physical Generator Engine View -->
+                        <div class="md:col-span-2 bg-slate-900/60 border border-slate-800 rounded-xl overflow-hidden relative shadow-inner">
+                            <div class="absolute top-0 w-full bg-slate-950/80 px-4 py-3 flex justify-between items-center border-b border-slate-800/80 text-xs z-10 backdrop-blur-sm">
+                                <span class="font-bold text-slate-200 uppercase" id="lbl-3d-title"><i class="fa-solid fa-cube text-cyan-500 mr-2"></i> Physical Model</span>
+                                <button onclick="resetCamera()" class="bg-slate-800 hover:bg-slate-700 text-cyan-400 font-semibold px-2 py-1 rounded border border-slate-700 text-[10px] transition">
+                                    <i class="fa-solid fa-camera-rotate mr-1"></i> <span id="btn-reset-view">Reset View</span>
+                                </button>
+                            </div>
+                            
+                            <!-- Static Legend Labels Pointing to Components in 3D -->
+                            <div class="absolute top-14 left-4 pointer-events-none z-10 flex flex-col space-y-1 bg-slate-950/80 border border-slate-700 p-2 rounded-md backdrop-blur-sm max-w-[150px]">
+                                <div class="flex items-center space-x-2 border-b border-slate-700 pb-1">
+                                    <span class="flex h-2 w-2 relative"><span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75"></span><span class="relative inline-flex rounded-full h-2 w-2 bg-cyan-500"></span></span>
+                                    <span class="text-[10px] font-bold text-cyan-400 uppercase" id="badge-stator">Stator Coils</span>
+                                </div>
+                                <span class="text-[9px] text-slate-400 leading-tight" id="badge-stator-desc">Copper windings on radial iron teeth.</span>
+                            </div>
+
+                            <div class="absolute top-14 right-4 pointer-events-none z-10 flex flex-col space-y-1 bg-slate-950/80 border border-slate-700 p-2 rounded-md backdrop-blur-sm max-w-[150px]">
+                                <div class="flex items-center space-x-2 border-b border-slate-700 pb-1">
+                                    <span class="flex h-2 w-2 relative"><span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span><span class="relative inline-flex rounded-full h-2 w-2 bg-red-500"></span></span>
+                                    <span class="text-[10px] font-bold text-red-400 uppercase" id="badge-rotor">Magnetic Rotor</span>
+                                </div>
+                                <span class="text-[9px] text-slate-400 leading-tight" id="badge-rotor-desc">Salient N/S poles providing flux.</span>
+                            </div>
+
+                            <!-- Canvas mounting container -->
+                            <div id="canvas-3d" class="absolute inset-0 w-full h-full bg-[#060814] z-0"></div>
+                        </div>
+
+                        <!-- Vector Phasor diagram representation -->
+                        <div class="bg-slate-900/60 border border-slate-800 rounded-xl overflow-hidden flex flex-col">
+                            <div class="bg-slate-950/80 px-4 py-3 flex justify-between items-center border-b border-slate-800/80 text-xs">
+                                <span class="font-bold text-slate-200 uppercase" id="lbl-phasor"><i class="fa-solid fa-compass text-cyan-500 mr-2"></i> Phasor Vector</span>
+                            </div>
+                            <div class="flex-grow flex items-center justify-center p-2 bg-slate-950/40">
+                                <canvas id="phasor-canvas" class="max-w-full max-h-full"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Dual Oscilloscopes: Voltage & Current -->
+                    <div class="grid grid-cols-1 gap-4">
+                        
+                        <!-- Top Waveform Display: Voltage -->
+                        <div class="bg-slate-900/60 border border-slate-800 rounded-xl overflow-hidden flex flex-col h-[200px]">
+                            <div class="bg-slate-950/80 px-4 py-2 flex flex-wrap justify-between items-center border-b border-slate-800/80 text-xs">
+                                <span class="font-bold text-cyan-400 uppercase tracking-wide" id="lbl-scope-v"><i class="fa-solid fa-bolt mr-2"></i> Voltage (<span class="math-text font-normal math-var">V</span>) vs Time</span>
+                                <div class="flex space-x-3">
+                                    <label class="flex items-center space-x-1 cursor-pointer"><input type="checkbox" id="chk-va" checked class="accent-red-500"><span class="text-[10px] text-red-400 font-bold">Ph A</span></label>
+                                    <label class="flex items-center space-x-1 cursor-pointer"><input type="checkbox" id="chk-vb" checked class="accent-emerald-500"><span class="text-[10px] text-emerald-400 font-bold">Ph B</span></label>
+                                    <label class="flex items-center space-x-1 cursor-pointer"><input type="checkbox" id="chk-vc" checked class="accent-blue-500"><span class="text-[10px] text-blue-400 font-bold">Ph C</span></label>
+                                </div>
+                            </div>
+                            <div class="flex-grow bg-slate-950/40 p-2 relative">
+                                <canvas id="scope-v-canvas" class="w-full h-full"></canvas>
+                            </div>
+                        </div>
+
+                        <!-- Bottom Waveform Display: Current (Displays Shift) -->
+                        <div class="bg-slate-900/60 border border-slate-800 rounded-xl overflow-hidden flex flex-col h-[200px]">
+                            <div class="bg-slate-950/80 px-4 py-2 flex justify-between items-center border-b border-slate-800/80 text-xs">
+                                <span class="font-bold text-amber-400 uppercase tracking-wide" id="lbl-scope-i"><i class="fa-solid fa-wave-square mr-2"></i> Current (<span class="math-text font-normal math-var">I</span>) vs Time</span>
+                            </div>
+                            <div class="flex-grow bg-slate-950/40 p-2 relative">
+                                <canvas id="scope-i-canvas" class="w-full h-full"></canvas>
+                                <!-- Real-time Lag degree notifier -->
+                                <div class="absolute top-2 right-4 bg-amber-900/80 text-amber-200 text-[9px] px-2 py-1 rounded border border-amber-700/50" id="badge-lag">
+                                    Current lags Voltage by <span id="lag-angle">0</span>&deg;
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Project Credit footer -->
+    <footer class="bg-slate-950 border-t border-slate-900 px-6 py-4 text-center text-xs text-slate-500">
+        <p>Credit: <a href="https://opensimlab.org" target="_blank" class="hover:underline text-slate-400">opensimlab.org</a> | Written by Gemini</p>
+    </footer>
+
+    <script>
+        /**
+         * 3-Phase Interactive Physics Simulator
+         * Comprehensive real-time rendering state configs
+         */
+        let currentLang = 'en';
+        let isPlaying = true;
+        let frequency = 50; 
+        let vMax = 311;     
+        let powerFactor = 0.85; // Inductive power factor shift (lagging)
+        let angle = 0;      
+        let wiringType = 'Y'; 
+
+        const PI = Math.PI;
+        const colors = { A: '#ef4444', B: '#10b981', C: '#3b82f6' };
+
+        // WebGL 3D rendering context containers
+        let scene, camera, renderer, controls;
+        let rotorGroup;
+        let statorGlowMats = [];
+
+        /**
+         * Localization text catalog maps
+         */
+        const i18n = {
+            en: {
+                app_title: "3-Phase Generator Lab",
+                theory_header: "Theory & Principles: 3-Phase AC Generator",
+                theory_sub1: "Faraday's Law & Mechanical Rotation",
+                theory_p1: "Generators operate on <strong>Faraday's Law of Induction</strong>. An electromotive force (EMF) is induced when a conductor cuts through a changing magnetic field.",
+                theory_p2: "In a 3-phase system, three sets of coils are mechanically spaced by <strong>120&deg; (<span class='math-frac'><span>2&pi;</span><span>3</span></span> rad)</strong>. When the rotor spins at angular velocity <span class='math-text math-var'>&omega;</span>, it induces three sine wave voltages:",
+                schematic_title: "Wiring Connection Diagrams",
+                star_title: "Star Connection (Y)",
+                delta_title: "Delta Connection (&Delta;)",
+                ctrl_title: "Control Panel",
+                btn_play: "Play", btn_pause: "Pause",
+                lbl_wiring: "Wiring Connection",
+                lbl_pf: "Load P.F.",
+                desc_pf: "*Adjusting PF shifts Current (I) lagging Voltage (V).",
+                lbl_realtime: "Real-time Parameters",
+                lbl_omega: "Ang Freq", lbl_vrms: "Phase Volt",
+                lbl_3d: "Physical Model", btn_reset: "Reset View",
+                badge_stator: "Stator Coils", badge_stator_desc: "Copper windings on radial iron teeth.",
+                badge_rotor: "Magnetic Rotor", badge_rotor_desc: "Salient N/S poles providing flux.",
+                lbl_phasor: "Phasor Vector",
+                lbl_scope_v: "Voltage", lbl_scope_i: "Current",
+                lag_text: "Current lags Voltage by",
+                calc_title: "Live Calculation Example (Assumed Load: Z = 10 Ω/phase)",
+                calc_step1: "1. Voltage (V)", calc_step2: "2. Current (I)", calc_step3: "3. Active Power (P)"
+            },
+            th: {
+                app_title: "ระบบจำลองเครื่องกำเนิดไฟฟ้า 3 เฟส",
+                theory_header: "ทฤษฎีและหลักการ: เครื่องกำเนิดไฟฟ้า 3 เฟส",
+                theory_sub1: "กฎของฟาราเดย์และการหมุนทางกล",
+                theory_p1: "เครื่องกำเนิดไฟฟ้าทำงานตาม <strong>กฎการเหนี่ยวนำของฟาราเดย์</strong> โดยแรงเคลื่อนไฟฟ้า (EMF) จะถูกเหนี่ยวนำเมื่อตัวนำตัดผ่านสนามแม่เหล็กที่เปลี่ยนแปลง",
+                theory_p2: "ในระบบ 3 เฟส ขดลวด 3 ชุดจะจัดวางห่างกันทางกล <strong>120&deg; (<span class='math-frac'><span>2&pi;</span><span>3</span></span> เรเดียน)</strong> เมื่อโรเตอร์หมุนด้วยความเร็วเชิงมุม <span class='math-text math-var'>&omega;</span> จะเกิดรูปคลื่นแรงดันไซน์ 3 คลื่น:",
+                schematic_title: "แผนภาพวงจรและการเชื่อมต่อสายไฟ",
+                star_title: "วงจรสตาร์ (Y-Star)",
+                delta_title: "วงจรเดลต้า (&Delta;-Delta)",
+                ctrl_title: "แผงควบคุมหลัก",
+                btn_play: "เริ่ม", btn_pause: "หยุด",
+                lbl_wiring: "การเชื่อมต่อวงจร",
+                lbl_pf: "เพาเวอร์แฟคเตอร์",
+                desc_pf: "*ปรับค่า PF เพื่อแสดงกระแส (I) ล้าหลังแรงดัน (V)",
+                lbl_realtime: "พารามิเตอร์เรียลไทม์",
+                lbl_omega: "ความเร็วเชิงมุม", lbl_vrms: "แรงดันเฟส",
+                lbl_3d: "โมเดล 3 มิติทางกายภาพ", btn_reset: "รีเซ็ตมุมมอง",
+                badge_stator: "ขดลวดสเตเตอร์", badge_stator_desc: "ขดลวดทองแดงพันบนฟันเหล็กแกนรัศมี",
+                badge_rotor: "แม่เหล็กโรเตอร์", badge_rotor_desc: "ขั้วเหนือ/ใต้หมุนสร้างเส้นแรงแม่เหล็ก",
+                lbl_phasor: "เวกเตอร์ฟาสเซอร์",
+                lbl_scope_v: "กราฟแรงดันไฟฟ้า", lbl_scope_i: "กราฟกระแสไฟฟ้า",
+                lag_text: "กระแสไฟฟ้าล้าหลังแรงดันอยู่",
+                calc_title: "ตัวอย่างการคำนวณจริง (สมมติโหลด Z = 10 Ω/เฟส)",
+                calc_step1: "1. แรงดันไฟฟ้า (V)", calc_step2: "2. กระแสไฟฟ้า (I)", calc_step3: "3. กำลังไฟฟ้าจริง (P)"
+            }
+        };
+
+        /**
+         * Switch active UI text contents based on user chosen language tag
+         */
+        function setLanguage(lang) {
+            currentLang = lang;
+            const t = i18n[lang];
+            
+            // Core Titles and documentation
+            document.getElementById('app-title').innerText = t.app_title;
+            document.getElementById('theory-header').innerText = t.theory_header;
+            document.getElementById('theory-sub1').innerText = t.theory_sub1;
+            document.getElementById('theory-p1').innerHTML = t.theory_p1;
+            document.getElementById('theory-p2').innerHTML = t.theory_p2;
+            document.getElementById('schematic-title').innerText = t.schematic_title;
+            document.getElementById('star-title').innerText = t.star_title;
+            document.getElementById('delta-title').innerText = t.delta_title;
+            
+            // Interactive elements
+            document.getElementById('ctrl-title').innerText = t.ctrl_title;
+            document.getElementById('play-pause-text').innerText = isPlaying ? t.btn_pause : t.btn_play;
+            document.getElementById('lbl-wiring').innerText = t.lbl_wiring;
+            document.getElementById('lbl-pf').innerHTML = `${t.lbl_pf} (cos <span class="math-text math-var">&theta;</span>)`;
+            document.getElementById('desc-pf').innerText = t.desc_pf;
+            document.getElementById('lbl-realtime').innerText = t.lbl_realtime;
+            
+            // Live measurements and formula variables
+            document.getElementById('lbl-omega').innerHTML = `${t.lbl_omega} (<span class="math-text math-var">&omega;</span>)`;
+            document.getElementById('lbl-vrms').innerHTML = `${t.lbl_vrms} (<span class="math-text math-var">V<sub>ph</sub></span>)`;
+            
+            // 3D Canvas elements and dual scope text tags (Fixing the ID spelling crash from original)
+            document.getElementById('lbl-3d-title').innerHTML = `<i class="fa-solid fa-cube text-cyan-500 mr-2"></i> ${t.lbl_3d}`;
+            document.getElementById('btn-reset-view').innerHTML = `<i class="fa-solid fa-camera-rotate mr-1"></i> ${t.btn_reset}`;
+            document.getElementById('badge-stator').innerText = t.badge_stator;
+            document.getElementById('lbl-scope-v').innerHTML = `<i class="fa-solid fa-bolt mr-2"></i> ${t.lbl_scope_v} (<span class="math-text font-normal math-var">V</span>) vs Time`;
+            document.getElementById('lbl-scope-i').innerHTML = `<i class="fa-solid fa-wave-square mr-2"></i> ${t.lbl_scope_i} (<span class="math-text font-normal math-var">I</span>) vs Time`;
+            
+            // Real-time step by step mathematical calculations cards
+            document.getElementById('calc-example-title').innerText = t.calc_title;
+            document.getElementById('calc-step1').innerText = t.calc_step1;
+            document.getElementById('calc-step2').innerText = t.calc_step2;
+            document.getElementById('calc-step3').innerText = t.calc_step3;
+
+            // Class transitions representing pill buttons (Toggle selection highlights)
+            const btnEn = document.getElementById('btn-lang-en');
+            const btnTh = document.getElementById('btn-lang-th');
+            if(lang === 'en') {
+                btnEn.className = "lang-btn active-en";
+                btnTh.className = "lang-btn inactive";
+            } else {
+                btnTh.className = "lang-btn active-th";
+                btnEn.className = "lang-btn inactive";
+            }
+            updateLagBadge();
+        }
+
+        /**
+         * Initializes Three.js engine structure with strict canvas size protection
+         */
+        function init3DGenerator() {
+            const container = document.getElementById('canvas-3d');
+            
+            // Check container dimensions to prevent collapses inside google sites embeds (Default fallback size)
+            let w = container.clientWidth || container.parentElement.clientWidth || 800;
+            let h = container.clientHeight || container.parentElement.clientHeight || 400;
+
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x060814);
+
+            camera = new THREE.PerspectiveCamera(40, w / h, 0.1, 100);
+            camera.position.set(5, 6, 9); // Optimal isometric camera elevation viewpoint
+
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(w, h);
+            container.appendChild(renderer.domElement);
+
+            // Orbit controls for interactive angle inspections
+            if (typeof THREE.OrbitControls !== 'undefined') {
+                controls = new THREE.OrbitControls(camera, renderer.domElement);
+                controls.enableDamping = true;
+                controls.dampingFactor = 0.05;
+            }
+
+            // High Fidelity lighting
+            scene.add(new THREE.AmbientLight(0xffffff, 0.7));
+            const light = new THREE.DirectionalLight(0xffffff, 1.2);
+            light.position.set(10, 20, 10);
+            scene.add(light);
+
+            // 1. STATOR ASSEMBLY (Fixed structural metal shell and coils)
+            const statorGroup = new THREE.Group();
+            
+            // Stator Frame Cylindrical Ring
+            const statorMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.8, roughness: 0.4 });
+            const ringGeo = new THREE.CylinderGeometry(4.2, 4.2, 2.0, 64, 1, true);
+            const ring = new THREE.Mesh(ringGeo, statorMat);
+            ring.rotation.x = PI / 2;
+            statorGroup.add(ring);
+
+            // Placement config coordinates of the Stator coils (Phase Red-Green-Blue distributed across 120 deg angles)
+            const poleConfigs = [
+                { angle: 0, color: colors.A },          // U1 (Phase A)
+                { angle: PI / 3, color: colors.C },     // W2 (Phase C)
+                { angle: PI * 2 / 3, color: colors.B }, // V1 (Phase B)
+                { angle: PI, color: colors.A },          // U2 (Phase A)
+                { angle: PI * 4 / 3, color: colors.C }, // W1 (Phase C)
+                { angle: PI * 5 / 3, color: colors.B }  // V2 (Phase B)
+            ];
+
+            statorGlowMats = [];
+
+            poleConfigs.forEach(conf => {
+                const poleAxisGroup = new THREE.Group();
+                
+                // Solid Metal Inductive Tooth Core pointing inwards
+                const toothGeo = new THREE.BoxGeometry(0.8, 1.5, 2.0);
+                const tooth = new THREE.Mesh(toothGeo, statorMat);
+                tooth.position.y = 3.2; // Anchored relative to the shell
+                poleAxisGroup.add(tooth);
+
+                // Wound copper coil wrappers wrapped *around* the core (Correct physics representation)
+                const copperMat = new THREE.MeshStandardMaterial({ 
+                    color: 0xb87333, metalness: 0.6, roughness: 0.4,
+                    emissive: new THREE.Color(conf.color), emissiveIntensity: 0
+                });
+                statorGlowMats.push(copperMat);
+
+                const windingGroup = new THREE.Group();
+                // Layer stack boxes modeling tight copper turns
+                for(let y = 2.6; y <= 3.8; y += 0.12) {
+                    const wireGeo = new THREE.BoxGeometry(1.0, 0.08, 2.2);
+                    const wire = new THREE.Mesh(wireGeo, copperMat);
+                    wire.position.y = y;
+                    windingGroup.add(wire);
+                }
+                poleAxisGroup.add(windingGroup);
+
+                poleAxisGroup.rotation.z = conf.angle;
+                statorGroup.add(poleAxisGroup);
+            });
+            scene.add(statorGroup);
+
+            // 2. ROTOR ASSEMBLY (Salient N/S magnetic poles rotating inside)
+            rotorGroup = new THREE.Group();
+            
+            // Central iron shaft spindle core
+            const coreGeo = new THREE.BoxGeometry(1.5, 4.0, 2.0);
+            const coreMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.8, roughness: 0.5 });
+            const core = new THREE.Mesh(coreGeo, coreMat);
+            rotorGroup.add(core);
+
+            // North Magnetic Pole (Curve-shaped Salient design - colored RED)
+            const poleN = new THREE.Mesh(
+                new THREE.CylinderGeometry(2.3, 2.3, 2.0, 32, 1, false, -PI/4, PI/2),
+                new THREE.MeshStandardMaterial({ color: 0xef4444, metalness: 0.3, roughness: 0.4 })
+            );
+            poleN.rotation.x = PI/2;
+            poleN.rotation.y = PI/2;
+            rotorGroup.add(poleN);
+
+            // South Magnetic Pole (Curve-shaped Salient design - colored BLUE)
+            const poleS = new THREE.Mesh(
+                new THREE.CylinderGeometry(2.3, 2.3, 2.0, 32, 1, false, PI-PI/4, PI/2),
+                new THREE.MeshStandardMaterial({ color: 0x3b82f6, metalness: 0.3, roughness: 0.4 })
+            );
+            poleS.rotation.x = PI/2;
+            poleS.rotation.y = PI/2;
+            rotorGroup.add(poleS);
+            
+            scene.add(rotorGroup);
+
+            // Robust dynamic monitoring of container resize (Crucial for embedded Google Sites iframes!)
+            if (typeof ResizeObserver !== 'undefined') {
+                const resizeObserver = new ResizeObserver(entries => {
+                    for (let entry of entries) {
+                        const w = entry.contentRect.width;
+                        const h = entry.contentRect.height;
+                        if (w > 0 && h > 0) {
+                            camera.aspect = w / h;
+                            camera.updateProjectionMatrix();
+                            renderer.setSize(w, h);
+                        }
+                    }
+                    resizeCanvasIds(['scope-v-canvas', 'scope-i-canvas', 'phasor-canvas']);
+                });
+                resizeObserver.observe(container);
+            } else {
+                // Fallback basic window listener
+                window.addEventListener('resize', () => {
+                    const w = container.clientWidth;
+                    const h = container.clientHeight;
+                    if(w > 0 && h > 0) {
+                        camera.aspect = w / h;
+                        camera.updateProjectionMatrix();
+                        renderer.setSize(w, h);
+                    }
+                    resizeCanvasIds(['scope-v-canvas', 'scope-i-canvas', 'phasor-canvas']);
+                });
+            }
+        }
+
+        /**
+         * Restores standard default elevation perspective angle of the WebGL camera
+         */
+        function resetCamera() {
+            if(camera && controls) {
+                camera.position.set(5, 6, 9);
+                controls.target.set(0,0,0);
+            }
+        }
+
+        /**
+         * Syncs canvas context sizes directly to parent wrappers
+         */
+        function resizeCanvasIds(ids) {
+            ids.forEach(id => {
+                const cvs = document.getElementById(id);
+                if(cvs && cvs.parentElement) {
+                    cvs.width = cvs.parentElement.clientWidth;
+                    cvs.height = cvs.parentElement.clientHeight;
+                }
+            });
+        }
+
+        /**
+         * Paints baseline oscilloscope scale grid metrics
+         */
+        function drawGrid(ctx, w, h, xOffset, yMaxLabel, yUnit, ampY) {
+            ctx.clearRect(0, 0, w, h);
+            ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1;
+            
+            // Central baseline coordinate lines
+            ctx.beginPath(); ctx.moveTo(0, h/2); ctx.lineTo(w, h/2); ctx.stroke(); // Horizontal
+            ctx.beginPath(); ctx.moveTo(xOffset, 0); ctx.lineTo(xOffset, h); ctx.stroke(); // Vertical
+            
+            // Sub-divisions (Dash line divisions representing phase-angles)
+            ctx.setLineDash([2, 5]); ctx.strokeStyle = '#0f172a';
+            for (let i = xOffset; i < w; i += 40) {
+                ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, h); ctx.stroke();
+            }
+            ctx.setLineDash([]);
+
+            // Label text specs (Times New Roman / Chakra readable mix)
+            ctx.fillStyle = '#64748b';
+            ctx.font = '10px "Chakra Petch", sans-serif';
+            
+            if (ampY && yMaxLabel) {
+                ctx.textAlign = 'right';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(`+${yMaxLabel}`, xOffset - 5, h/2 - ampY);
+                ctx.fillText(`0`, xOffset - 5, h/2);
+                ctx.fillText(`-${yMaxLabel}`, xOffset - 5, h/2 + ampY);
+                
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'bottom';
+                ctx.fillText(`(${yUnit})`, xOffset, 15);
+            }
+
+            // Waveform Sweeping timeline marker label
+            ctx.textAlign = 'right';
+            ctx.textBaseline = 'bottom';
+            ctx.fillText('\u03C9t', w - 5, h/2 - 5);
+        }
+
+        /**
+         * Renders Waveform values representing Voltages across time
+         */
+        function drawVoltageScope() {
+            const cvs = document.getElementById('scope-v-canvas');
+            if(!cvs) return;
+            const ctx = cvs.getContext('2d'), w = cvs.width, h = cvs.height;
+            const xOffset = w * 0.12, sweepW = w * 0.85, ampY = h * 0.4;
+            
+            drawGrid(ctx, w, h, xOffset, vMax, 'V', ampY);
+
+            const drawWave = (phaseShift, color) => {
+                ctx.beginPath(); ctx.lineWidth = 2.5; ctx.strokeStyle = color;
+                for(let x=0; x<=sweepW; x++) {
+                    const th = (x / sweepW) * 3.5 * PI * 2 - angle + phaseShift;
+                    const y = h/2 - Math.sin(th) * ampY;
+                    x===0 ? ctx.moveTo(xOffset+x, y) : ctx.lineTo(xOffset+x, y);
+                }
+                ctx.stroke();
+            };
+
+            // Individual Phase display selection checkboxes
+            if(document.getElementById('chk-va').checked) drawWave(0, colors.A);
+            if(document.getElementById('chk-vb').checked) drawWave(-2*PI/3, colors.B);
+            if(document.getElementById('chk-vc').checked) drawWave(-4*PI/3, colors.C);
+        }
+
+        /**
+         * Renders Waveform values representing Current waveforms lagging by Power-Factor angles
+         */
+        function drawCurrentScope() {
+            const cvs = document.getElementById('scope-i-canvas');
+            if(!cvs) return;
+            const ctx = cvs.getContext('2d'), w = cvs.width, h = cvs.height;
+            const xOffset = w * 0.12, sweepW = w * 0.85, ampY = h * 0.35;
+            
+            const lagTheta = Math.acos(powerFactor); 
+            const iMax = (vMax / 10).toFixed(1); 
+
+            drawGrid(ctx, w, h, xOffset, iMax, 'A', ampY);
+
+            const drawWave = (phaseShift, color) => {
+                ctx.beginPath(); ctx.lineWidth = 2.5; ctx.strokeStyle = color;
+                for(let x=0; x<=sweepW; x++) {
+                    const th = (x / sweepW) * 3.5 * PI * 2 - angle + phaseShift - lagTheta;
+                    const y = h/2 - Math.sin(th) * ampY;
+                    x===0 ? ctx.moveTo(xOffset+x, y) : ctx.lineTo(xOffset+x, y);
+                }
+                ctx.stroke();
+            };
+
+            // Match slightly lighter color tones for distinction from voltages
+            if(document.getElementById('chk-va').checked) drawWave(0, '#f87171'); 
+            if(document.getElementById('chk-vb').checked) drawWave(-2*PI/3, '#34d399'); 
+            if(document.getElementById('chk-vc').checked) drawWave(-4*PI/3, '#60a5fa');
+        }
+
+        /**
+         * Renders angular rotational vectors representing Phase relationships
+         */
+        function drawPhasors() {
+            const cvs = document.getElementById('phasor-canvas');
+            if(!cvs) return;
+            const ctx = cvs.getContext('2d'), size = cvs.width, cen = size/2, r = size*0.4;
+            
+            ctx.clearRect(0,0,size,size);
+            ctx.strokeStyle='#1e293b'; ctx.beginPath(); ctx.arc(cen,cen,r,0,PI*2); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(cen-r,cen); ctx.lineTo(cen+r,cen); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(cen,cen-r); ctx.lineTo(cen,cen+r); ctx.stroke();
+
+            const drawVec = (th, color, isCurrent=false) => {
+                const l = isCurrent ? r*0.7 : r;
+                const tx = cen + l * Math.cos(th), ty = cen - l * Math.sin(th);
+                ctx.beginPath(); ctx.lineWidth = isCurrent ? 1.5 : 3; 
+                ctx.strokeStyle = color;
+                if(isCurrent) ctx.setLineDash([4, 4]); // Dashed represent currents
+                ctx.moveTo(cen,cen); ctx.lineTo(tx,ty); ctx.stroke();
+                ctx.setLineDash([]);
+                ctx.fillStyle=color; ctx.beginPath(); ctx.arc(tx,ty,3,0,PI*2); ctx.fill();
+            };
+
+            const lagTheta = Math.acos(powerFactor);
+
+            if(document.getElementById('chk-va').checked) { drawVec(angle, colors.A); drawVec(angle-lagTheta, '#f87171', true); }
+            if(document.getElementById('chk-vb').checked) { drawVec(angle-2*PI/3, colors.B); drawVec(angle-2*PI/3-lagTheta, '#34d399', true); }
+            if(document.getElementById('chk-vc').checked) { drawVec(angle-4*PI/3, colors.C); drawVec(angle-4*PI/3-lagTheta, '#60a5fa', true); }
+        }
+
+        /**
+         * Principal physical animation loop (Calculates positions, glow intensity and redraws)
+         */
+        function updateSimulation() {
+            if(isPlaying) {
+                angle += (2 * PI * frequency) * 0.00015;
+                if(angle > PI*2) angle -= PI*2;
+            }
+
+            // Sync mechanical rotor position
+            if(rotorGroup) rotorGroup.rotation.z = angle;
+
+            // Instantly compute voltages
+            const Va = vMax * Math.sin(angle);
+            const Vb = vMax * Math.sin(angle - 2*PI/3);
+            const Vc = vMax * Math.sin(angle - 4*PI/3);
+
+            // Compute dynamic Stator copper glow intensity (Simulates peak induction periods)
+            if(statorGlowMats.length === 6) {
+                statorGlowMats[0].emissiveIntensity = Math.abs(Va/vMax)*0.8; // Coil U1
+                statorGlowMats[3].emissiveIntensity = Math.abs(Va/vMax)*0.8; // Coil U2
+                statorGlowMats[2].emissiveIntensity = Math.abs(Vb/vMax)*0.8; // Coil V1
+                statorGlowMats[5].emissiveIntensity = Math.abs(Vb/vMax)*0.8; // Coil V2
+                statorGlowMats[4].emissiveIntensity = Math.abs(Vc/vMax)*0.8; // Coil W1
+                statorGlowMats[1].emissiveIntensity = Math.abs(Vc/vMax)*0.8; // Coil W2
+            }
+
+            // Feed numerical updates into HUD metrics
+            document.getElementById('eq-va').innerText = `${Va.toFixed(0)} V`;
+            document.getElementById('eq-vb').innerText = `${Vb.toFixed(0)} V`;
+            document.getElementById('eq-vc').innerText = `${Vc.toFixed(0)} V`;
+
+            drawVoltageScope();
+            drawCurrentScope();
+            drawPhasors();
+
+            requestAnimationFrame(updateSimulation);
+            if(renderer && scene) renderer.render(scene, camera);
+            if(controls) controls.update();
+        }
+
+        /**
+         * Toggles active connection structures
+         */
+        function setWiringType(type) {
+            wiringType = type;
+            const btnY = document.getElementById('btn-wire-Y');
+            const btnD = document.getElementById('btn-wire-Delta');
+            
+            if(type === 'Y') {
+                btnY.className = "wire-btn text-xs py-2 px-1 rounded border border-amber-500 bg-amber-900/40 text-amber-400 font-bold transition shadow-[0_0_10px_rgba(245,158,11,0.2)]";
+                btnD.className = "wire-btn text-xs py-2 px-1 rounded border border-slate-700 bg-slate-800 text-slate-400 font-bold transition";
+            } else {
+                btnD.className = "wire-btn text-xs py-2 px-1 rounded border border-cyan-500 bg-cyan-900/40 text-cyan-400 font-bold transition shadow-[0_0_10px_rgba(6,182,212,0.2)]";
+                btnY.className = "wire-btn text-xs py-2 px-1 rounded border border-slate-700 bg-slate-800 text-slate-400 font-bold transition";
+            }
+            updateCalculationsBlock();
+        }
+
+        /**
+         * Solves calculations based on current slider states
+         */
+        function updateCalculationsBlock() {
+            const vPh = vMax / Math.SQRT2;
+            const Z = 10; // Load Impedance in ohms
+            let vL, iPh, iL;
+
+            if(wiringType === 'Y') {
+                vL = vPh * Math.sqrt(3);
+                iPh = vPh / Z;
+                iL = iPh;
+                document.getElementById('ex-vl-formula').innerHTML = '&radic;3 &times; <span class="math-var">V<sub>ph</sub></span>';
+                document.getElementById('ex-vl-type').innerText = '(Star)';
+                document.getElementById('ex-il-formula').innerHTML = '<span class="math-var">I<sub>ph</sub></span>';
+                document.getElementById('ex-il-type').innerText = '(Star)';
+            } else {
+                vL = vPh;
+                iPh = vPh / Z;
+                iL = iPh * Math.sqrt(3);
+                document.getElementById('ex-vl-formula').innerHTML = '<span class="math-var">V<sub>ph</sub></span>';
+                document.getElementById('ex-vl-type').innerText = '(Delta)';
+                document.getElementById('ex-il-formula').innerHTML = '&radic;3 &times; <span class="math-var">I<sub>ph</sub></span>';
+                document.getElementById('ex-il-type').innerText = '(Delta)';
+            }
+
+            const power = Math.sqrt(3) * vL * iL * powerFactor;
+
+            // Update interactive UI elements
+            document.getElementById('ex-vmax').innerText = vMax;
+            document.getElementById('ex-vph').innerText = vPh.toFixed(1);
+            document.getElementById('ex-vph2').innerText = vPh.toFixed(1);
+            
+            document.getElementById('ex-vl').innerText = vL.toFixed(1);
+            document.getElementById('ex-vl2').innerText = vL.toFixed(1);
+            
+            document.getElementById('ex-iph').innerText = iPh.toFixed(1);
+            document.getElementById('ex-il').innerText = iL.toFixed(1);
+            document.getElementById('ex-il2').innerText = iL.toFixed(1);
+            
+            document.getElementById('ex-pf').innerText = powerFactor.toFixed(2);
+            document.getElementById('ex-power').innerText = `${Math.round(power).toLocaleString()} W (${(power/1000).toFixed(2)} kW)`;
+        }
+
+        /**
+         * Updates Phase Lag Angle tag
+         */
+        function updateLagBadge() {
+            const deg = (Math.acos(powerFactor) * 180 / PI).toFixed(1);
+            const prefix = i18n[currentLang].lag_text || "Current lags Voltage by";
+            document.getElementById('lag-angle').innerText = deg;
+            document.getElementById('badge-lag').innerHTML = `${prefix} <span class="font-bold">${deg}</span>&deg;`;
+        }
+
+        /**
+         * Document entry loading point
+         */
+        window.onload = () => {
+            init3DGenerator();
+            resizeCanvasIds(['scope-v-canvas', 'scope-i-canvas', 'phasor-canvas']);
+            setLanguage('en');
+
+            // Timeout dispatcher to trigger resize to ensure complete canvas render inside Google Sites
+            setTimeout(() => {
+                window.dispatchEvent(new Event('resize'));
+            }, 100);
+
+            // Bind Control Actions
+            document.getElementById('btn-play-pause').onclick = function() {
+                isPlaying = !isPlaying;
+                this.className = isPlaying ? 
+                    "bg-cyan-600 hover:bg-cyan-500 text-white font-medium text-xs px-3 py-1.5 rounded flex items-center transition" :
+                    "bg-emerald-600 hover:bg-emerald-500 text-white font-medium text-xs px-3 py-1.5 rounded flex items-center transition";
+                document.getElementById('play-pause-icon').className = isPlaying ? "fa-solid fa-pause mr-1.5" : "fa-solid fa-play mr-1.5";
+                document.getElementById('play-pause-text').innerText = isPlaying ? i18n[currentLang].btn_pause : i18n[currentLang].btn_play;
+            };
+
+            document.getElementById('slider-freq').oninput = e => {
+                frequency = e.target.value;
+                document.getElementById('val-freq').innerText = `${frequency} Hz`;
+                document.getElementById('calc-omega').innerText = (2 * PI * frequency).toFixed(1);
+            };
+
+            document.getElementById('slider-vmax').oninput = e => {
+                vMax = e.target.value;
+                document.getElementById('val-vmax').innerText = `${vMax} V`;
+                document.getElementById('calc-vrms').innerText = `${(vMax / Math.sqrt(2)).toFixed(1)} V`;
+                updateCalculationsBlock();
+            };
+
+            document.getElementById('slider-pf').oninput = e => {
+                powerFactor = parseFloat(e.target.value);
+                document.getElementById('val-pf').innerText = `${powerFactor.toFixed(2)} Lag`;
+                updateLagBadge();
+                updateCalculationsBlock();
+            };
+
+            // Bind checkbox events to redraw loops
+            ['chk-va', 'chk-vb', 'chk-vc'].forEach(id => {
+                document.getElementById(id).onchange = () => {
+                    drawVoltageScope();
+                    drawCurrentScope();
+                    drawPhasors();
+                };
+            });
+
+            // Trigger initial calculation block update & physics loop starting point
+            updateCalculationsBlock();
+            updateSimulation();
+        };
+    </script>
+</body>
+</html>
